@@ -1,7 +1,8 @@
 import {spawn} from "node:child_process"
 import { fstat, writeFile, writeFileSync } from "node:fs"
-import { mkdtempDisposable,readFile } from "node:fs/promises"
+import { mkdir, mkdtempDisposable,readFile } from "node:fs/promises"
 import path from "node:path"
+import { runCommand } from "../../src/utils/helper.js"
 
 
 // export async function reverseproxy(subDomainName, port, host){
@@ -41,8 +42,9 @@ export async function reverseProxy(subDomainName, port, host){
                          }`
 
     
-    
     await writeFileSync(`/etc/nginx/conf.d/${subDomainName}.conf`, config)    
-    const fileContents = await readFile(`/etc/nginx/conf.d/${subDomainName}`,{encoding:"utf8"})
+    const fileContents = await readFile(`/etc/nginx/conf.d/${subDomainName}.conf`,{encoding:"utf8"})
     console.log(fileContents)
+    await runCommand("sudo", ["nginx", "-t"]);
+    await runCommand("sudo", ["nginx", "-s", "reload"]);
 }

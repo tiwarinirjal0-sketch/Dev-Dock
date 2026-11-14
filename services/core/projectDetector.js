@@ -29,7 +29,7 @@ export async function projectDetector(filePath, projectPath){
             const port =await portAllocator()
             await ProjectStarter(port,projectPath,configInfo)
             const hostedUrl = await urlGenerator("name", port)
-            await reverseProxy("nirjal.hello",port, "127.0.0.1")
+            await reverseProxy("nischal.hello.devdock",port, "127.0.0.1")
             
             console.log(configInfo)
             console.log(hostedUrl)
