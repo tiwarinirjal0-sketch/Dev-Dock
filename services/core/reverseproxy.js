@@ -41,8 +41,8 @@ export async function reverseProxy(subDomainName, port, host){
                          }`
 
     
-    
+    await writeFileSync(`/etc/hosts`,`127.0.0.1 ${subDomainName}.devdock.com`)
     await writeFileSync(`/etc/nginx/conf.d/${subDomainName}.conf`, config)    
-    const fileContents = await readFile(`/etc/nginx/conf.d/${subDomainName}`,{encoding:"utf8"})
+    const fileContents = await readFile(`/etc/nginx/conf.d/${subDomainName}.conf`,{encoding:"utf8"})
     console.log(fileContents)
 }

@@ -20,6 +20,7 @@ export async function ProjectController(req,res){
         if(!req.file)return res.status(400).json({error:"please upload a file"})
             const projectId = crypto.randomUUID()
             const projectPath = path.join(PROJECTS_DIR, projectId) 
+            
 
             const requiredInfos = await projectDetector(req.file.path, projectPath)
 
