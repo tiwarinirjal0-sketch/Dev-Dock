@@ -8,9 +8,7 @@ import crypto from "node:crypto"
 import { trusted } from 'mongoose';
 import extract from 'extract-zip';
 import { type } from 'node:os'; ///home/nirjal/Projects/my-projects/devdock2/deployed-projects
-import { runCommand } from '../../services/buildRunner.js';
 import { logger } from '../../lib/logger.js';
-import { startApp } from '../../services/projectStarter.js';
 import { projectDetector } from '../../services/core/projectDetector.js';
 
 export async function ProjectController(req,res){

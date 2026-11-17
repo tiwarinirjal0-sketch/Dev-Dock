@@ -11,11 +11,10 @@ import { type } from 'node:os';
 import { start } from 'node:repl';
 import { searchFile } from '../../src/utils/helper.js';
 import { ProjectConfigAccumulator } from './projectConfig.js';
-import { dependencyInstaller } from './dependecyInstaller.js';
-import { ProjectStarter } from './ProjectStarter.js';
 import { portAllocator } from '../../lib/portAllocator.js';
 import { urlGenerator } from './urlGenerator.js';
 import { reverseProxy } from './reverseproxy.js';
+import { containerGeneration } from './containerGeneration.js';
 
 
 
@@ -32,15 +31,26 @@ export async function projectDetector(filePath, projectPath){
 
 
             const configInfo = await ProjectConfigAccumulator(projectPath)
-            await dependencyInstaller(projectPath, configInfo)
             const port =await portAllocator()
-            await ProjectStarter(port,filteredPath,configInfo)
-            const hostedUrl = await urlGenerator(port)
-            await reverseProxy("heyman",port,"127.0.0.1")
             
-            console.log(filteredPath)
-            console.log(hostedUrl)
-            console.log(mainPath)
+           const containerInfo =  await containerGeneration(configInfo,filteredPath,port)
+            console.log(containerInfo)
+           
+            // await dependencyInstaller(projectPath, configInfo)
+            
+            // await ProjectStarter(port,filteredPath,configInfo)
+            // const hostedUrl = await urlGenerator(port)
+
+            
+
+
+
+            
+            // await reverseProxy("heyman",port,"127.0.0.1")
+            
+            // console.log(filteredPath)
+            // // console.log(hostedUrl)
+            // console.log(mainPath)
             
 
 
