@@ -3,13 +3,13 @@ import {writeFileSync} from "node:fs"
 import Docker from "dockerode"
 import { error } from "node:console"
 import net from 'node:net'
-
+import { spawn } from "node:child_process"
 
 
 
 export async function containerGeneration({startcommand, installcommand},projectPath,port) {
     //fileCreation
-
+     let imageName = "devdock-project:latest" ;
     const docker = new Docker()
 
     const dockerFileContents = 
@@ -85,7 +85,7 @@ export async function containerGeneration({startcommand, installcommand},project
         const container = await docker.createContainer({
 
             // Tell Docker which image to use
-            Image: "devdock-project:latest",
+            Image: imageName,
 
             // The application listens on port 3000 INSIDE the container
             ExposedPorts: {
@@ -116,15 +116,40 @@ export async function containerGeneration({startcommand, installcommand},project
         
         const responseCondition = await tcpHealthCheck(port)
        
-
+          await containerLogs.call({docker},container.id)
         return responseCondition
 
-    
+       
 
     
 }
+/*
+return the container logs after starting
+get the container id or name
+spawn a function with command to check contaier logs
+get back the logs
+*/
 
+async function containerLogs(containerId) {
 
+    const container = this.docker.getContainer(containerId);
+    console.log(container)
+    const stream = await container.logs({
+        follow: true,
+        stdout: true,
+        stderr: true,
+        timestamps: true
+    });
+    console.log(stream)
+
+    stream.on("data", (chunk) => {
+        console.log(chunk.toString());
+    });
+
+    stream.on("error", (err) => {
+        console.error("Log error:", err);
+    });
+}
 
 export async function tcpHealthCheck(port){
     return new Promise((resolve, reject) => {

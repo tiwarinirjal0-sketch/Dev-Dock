@@ -15,6 +15,7 @@ import { portAllocator } from '../../lib/portAllocator.js';
 import { urlGenerator } from './urlGenerator.js';
 import { reverseProxy } from './reverseproxy.js';
 import { containerGeneration } from './containerGeneration.js';
+import { ProjectTypeDetector } from './projectTypeDetector.js';
 
 
 
@@ -24,33 +25,27 @@ export async function projectDetector(filePath, projectPath){
             await mkdir(projectPath, {recursive:true})
             await extract(filePath, {dir:projectPath})
 
-
-            const mainPath = await searchFile(projectPath, "package.json")
-            const filteringPath = mainPath.indexOf("/package.json")
+            const configFile = await ProjectTypeDetector(projectPath)
+            
+            const mainPath = await searchFile(projectPath, configFile)
+            
+            const filteringPath = mainPath.indexOf(`/${configFile}`)
             const filteredPath = mainPath.substr(0,filteringPath)
-
+            console.log(filteredPath)
 
             const configInfo = await ProjectConfigAccumulator(projectPath)
             const port =await portAllocator()
             
-           const containerInfo =  await containerGeneration(configInfo,filteredPath,port)
-            console.log(containerInfo)
+            const containerInfo =  await containerGeneration(configInfo,filteredPath,port)
+            
            
-            // await dependencyInstaller(projectPath, configInfo)
-            
-            // await ProjectStarter(port,filteredPath,configInfo)
-            // const hostedUrl = await urlGenerator(port)
 
-            
-
-
+    
 
             
             // await reverseProxy("heyman",port,"127.0.0.1")
             
-            // console.log(filteredPath)
-            // // console.log(hostedUrl)
-            // console.log(mainPath)
+            
             
 
 
