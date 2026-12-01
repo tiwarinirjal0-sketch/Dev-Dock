@@ -13,7 +13,7 @@ export async function ProjectConfigAccumulator(projectPath){
     let runTime = []
     let packageManager = []
     let scripts = []
-    let rootFile = []
+    let rootFile 
     let frameWork = []
     let installCommand = []
     
@@ -31,6 +31,7 @@ export async function ProjectConfigAccumulator(projectPath){
                     packageManager =  await packageManagerDetector(projectPath)
                     scripts = await scriptsDetector(jsonContentsObj)
                     rootFile = await rootDetector(projectPath)
+                    console.log(rootFile)
                     installCommand = await lockFileDetector(projectPath)
                     break;
                   
@@ -55,7 +56,8 @@ export async function ProjectConfigAccumulator(projectPath){
 
             let refinedFrameWork = frameWork[0]
 
-            let relativePath = path.relative(projectPath,rootFile)
+            let relativePath = path.relative(projectPath,rootFile || "index.js")
+            console.log(relativePath)
 
         return {
             runtime: refinedRunTime,
@@ -64,7 +66,7 @@ export async function ProjectConfigAccumulator(projectPath){
             scripts:refinedScripts,
             rootfile:relativePath,
             framework:refinedFrameWork,
-            startcommand:{command:"npm", args:["start"]}
+            startcommand:{command:"npm", args:"start"}
 
         }
     }

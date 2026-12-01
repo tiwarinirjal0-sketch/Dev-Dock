@@ -66,9 +66,13 @@ export async function ProjectTypeDetector(projectPath){
 
             for(const fileName of baseForDetection){
                 const detected = await searchFile(projectPath,fileName.file)
-                if(detected) markers.push(fileName.type)
+                if(detected) markers.push(fileName)
                 
             }
-            markers.forEach((f)=>console.log(f))
-            return markers
+            if(markers.length>1){
+                if(markers.includes({file:"DockerFile", type:"docker"}))return "Dockerfile"
+            }
+
+
+            return markers[0].file
 }

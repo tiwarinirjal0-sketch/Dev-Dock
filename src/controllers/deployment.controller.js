@@ -8,9 +8,7 @@ import crypto from "node:crypto"
 import { trusted } from 'mongoose';
 import extract from 'extract-zip';
 import { type } from 'node:os'; ///home/nirjal/Projects/my-projects/devdock2/deployed-projects
-import { runCommand } from '../../services/buildRunner.js';
 import { logger } from '../../lib/logger.js';
-import { startApp } from '../../services/projectStarter.js';
 import { projectDetector } from '../../services/core/projectDetector.js';
 
 export async function ProjectController(req,res){
@@ -20,6 +18,7 @@ export async function ProjectController(req,res){
         if(!req.file)return res.status(400).json({error:"please upload a file"})
             const projectId = crypto.randomUUID()
             const projectPath = path.join(PROJECTS_DIR, projectId) 
+            
 
             const requiredInfos = await projectDetector(req.file.path, projectPath)
 

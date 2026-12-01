@@ -8,7 +8,7 @@ export async function rootDetector(filePath){
     ]
     for(const file of baseRootFiles){
         const detected = await searchFile(filePath, file)
-        if(detected) mainFilePath = detected 
+        if(detected) return file
     }
-    return mainFilePath
+    
 }
