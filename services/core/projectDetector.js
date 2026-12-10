@@ -27,17 +27,24 @@ export async function projectDetector(filePath, projectPath){
 
             const configFile = await ProjectTypeDetector(projectPath)
             
-            const mainPath = await searchFile(projectPath, configFile)
+            const mainPath = await searchFile(projectPath, configFile.markers[0].file)
             
-            const filteringPath = mainPath.indexOf(`/${configFile}`)
+            const filteringPath = mainPath.indexOf(`/${configFile.markers[0].file}`)
             const filteredPath = mainPath.substr(0,filteringPath)
-            console.log(filteredPath)
+            
 
-            const configInfo = await ProjectConfigAccumulator(projectPath)
-            const port =await portAllocator()
-            
-            const containerInfo =  await containerGeneration(configInfo,filteredPath,port)
-            
+            const config = await ProjectConfigAccumulator(projectPath);
+            const allocatedPort = await portAllocator()
+            const deployment = await containerGeneration(
+                config,
+                projectPath,
+                allocatedPort,
+                {
+                    publicUrl: `https://${"hello"}.depship.com`
+                }
+            );
+
+            console.log(deployment.url);
            
 
     
