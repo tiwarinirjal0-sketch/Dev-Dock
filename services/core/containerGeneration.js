@@ -1,56 +1,165 @@
 
-import {writeFileSync} from "node:fs"
-import Docker from "dockerode"
-import { error } from "node:console"
-import net from 'node:net'
-import { spawn } from "node:child_process"
+import Docker from "dockerode";
+import net from "node:net";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { readFile, writeFile } from "node:fs/promises";
+
+const docker = new Docker();
+
+const DEFAULT_MEMORY = 512 * 1024 * 1024; // 512 MB
+const DEFAULT_CPUS = 1_000_000_000;       // 1 CPU
 
 
+export async function containerGeneration(
+    config,
+    projectPath,
+    hostPort,
+    options = {}
+) {
+    const {
+        runtime,
+        dockerBaseImage,
+        workingDirectory = ".",
+        installcommand,
+        buildCommand,
+        startcommand,
+        exposedPort = 3000,
+        environment = {}
+    } = config;
 
-export async function containerGeneration({startcommand, installcommand},projectPath,port) {
-    //fileCreation
-     let imageName = "devdock-project:latest" ;
-    const docker = new Docker()
+    // 1. Validate configuration
 
-    const dockerFileContents = 
-                                `
-                                FROM node:22
+    if (!runtime || !dockerBaseImage) {
+        throw new Error("Runtime or Docker base image is missing");
+    }
 
-                                WORKDIR /app
-                             
+    if (!startcommand?.command || !Array.isArray(startcommand.args)) {
+        throw new Error("Invalid start command");
+    }
 
-                                COPY package*.json ./
-                                 
-                                RUN npm ci
+    if (!Number.isInteger(hostPort) || hostPort < 1 || hostPort > 65535) {
+        throw new Error("Invalid host port");
+    }
 
-                                COPY . .
+    if (!Number.isInteger(exposedPort) || exposedPort < 1 || exposedPort > 65535) {
+        throw new Error("Invalid container port");
+    }
 
-                                EXPOSE 3000
+    const validateCommand = (command) => {
+        if (
+            !command ||
+            typeof command.command !== "string" ||
+            !Array.isArray(command.args)
+        ) {
+            throw new Error("Invalid Docker command configuration");
+        }
+    };
 
-                                CMD ${JSON.stringify([
-                                                    startcommand.command,
-                                                    startcommand.args
-                                                     ])}
-                                                                
-                                `
-    
-    const dockerIgnoreFileContents = 
-                                        `
-                                        node_modules
-                                        .git
-                                        .env
-                                        
-                                        npm-debug.logt
+    if (installcommand) validateCommand(installcommand);
+    if (buildCommand) validateCommand(buildCommand);
 
-                                        `
+    // 2. Generate unique deployment identity
 
+    const deploymentId = randomUUID();
 
+    const imageName = `devdock-${deploymentId}:latest`;
+    const containerName = `devdock-${deploymentId}`;
 
+    // Container port and host port are different.
+    const containerPort = exposedPort;
 
-    writeFileSync(`${projectPath}/Dockerfile`, dockerFileContents)
-    writeFileSync(`${projectPath}/.dockerignore`, dockerIgnoreFileContents)
-    
-   //docker image build
+    // 3. Generate Dockerfile
+
+    const dockerWorkdir = path.posix.join(
+        "/app",
+        workingDirectory.replaceAll("\\", "/").replace(/^\/+/, "")
+    );
+
+  const dockerfileLines = [
+    `FROM ${dockerBaseImage}`,
+    "",
+    `WORKDIR ${dockerWorkdir}`,
+    "",
+    "COPY . .",
+    ""
+];
+
+    if (installcommand) {
+        dockerfileLines.push(
+            `RUN ${JSON.stringify([
+                installcommand.command,
+                ...installcommand.args
+            ])}`,
+            ""
+        );
+    }
+
+    if (buildCommand) {
+        dockerfileLines.push(
+            `RUN ${JSON.stringify([
+                buildCommand.command,
+                ...buildCommand.args
+            ])}`,
+            ""
+        );
+    }
+
+    dockerfileLines.push(
+        `EXPOSE ${containerPort}`,
+        "",
+        `CMD ${JSON.stringify([
+            startcommand.command,
+            ...startcommand.args
+        ])}`
+    );
+
+    const dockerFileContents = dockerfileLines.join("\n");
+
+    // 4. Generate Docker ignore file
+
+    const defaultIgnore = [
+        "node_modules",
+        ".git",
+        ".env",
+        ".env.*",
+        "*.zip",
+        "npm-debug.log",
+        "coverage",
+        "deployed-projects",
+        "tests"
+    ];
+
+    // Preserve existing ignore rules
+    let existingIgnore = "";
+
+    try {
+        existingIgnore = await readFile(
+            path.join(projectPath, ".dockerignore"),
+            "utf-8"
+        );
+    } catch {
+        // No existing .dockerignore
+    }
+
+    const ignoreContents = [
+        existingIgnore.trim(),
+        ...defaultIgnore
+    ].filter(Boolean);
+
+    await writeFile(
+        path.join(projectPath, "Dockerfile"),
+        dockerFileContents
+    );
+
+    await writeFile(
+        path.join(projectPath, ".dockerignore"),
+        [...new Set(ignoreContents)].join("\n")
+    );
+
+    // 5. Build Docker image
+
+    console.log(`Building image: ${imageName}`);
 
     const stream = await docker.buildImage(
         {
@@ -58,7 +167,7 @@ export async function containerGeneration({startcommand, installcommand},project
             src: ["."]
         },
         {
-            t: ["devdock-project:latest"]
+            t: imageName
         }
     );
 
@@ -67,9 +176,23 @@ export async function containerGeneration({startcommand, installcommand},project
             stream,
             (err, output) => {
                 if (err) return reject(err);
+
+                const failure = output?.find(
+                    event => event.error || event.errorDetail
+                );
+
+                if (failure) {
+                    return reject(
+                        new Error(
+                            failure.error ||
+                            failure.errorDetail.message
+                        )
+                    );
+                }
+
                 resolve(output);
             },
-            (event) => {
+            event => {
                 if (event.stream) {
                     process.stdout.write(event.stream);
                 }
@@ -81,142 +204,172 @@ export async function containerGeneration({startcommand, installcommand},project
         );
     });
 
-      // Create a container from the image we just built
-        const container = await docker.createContainer({
+    console.log("Docker image built successfully");
 
-            // Tell Docker which image to use
+    let container;
+
+    try {
+
+        // 6. Prepare container environment
+
+        const containerEnvironment = {
+            ...environment,
+            PORT: String(containerPort)
+        };
+
+        const envArray = Object.entries(containerEnvironment).map(
+            ([key, value]) => `${key}=${String(value)}`
+        );
+
+        // 7. Create container
+
+        container = await docker.createContainer({
+
             Image: imageName,
 
-            // The application listens on port 3000 INSIDE the container
+            name: containerName,
+
             ExposedPorts: {
-                "5000/tcp": {}
+                [`${containerPort}/tcp`]: {}
             },
 
-            // Configure how container ports connect to host ports
+            Env: envArray,
+
             HostConfig: {
+
                 PortBindings: {
-                    "5000/tcp": [
+                    [`${containerPort}/tcp`]: [
                         {
-                            // The port assigned by DevDock on the host machine
-                            HostPort: String(port)
+                            HostIp: "0.0.0.0",
+                            HostPort: String(hostPort)
                         }
                     ]
-                }
-            },
+                },
 
-            // Command that Docker executes when starting the container
-            Cmd: [
-                startcommand.command,
-                startcommand.args
-            ]
+                // Resource restrictions
+                Memory: options.memory ?? DEFAULT_MEMORY,
+                NanoCpus: options.nanoCpus ?? DEFAULT_CPUS,
+                PidsLimit: options.pidsLimit ?? 100,
+
+                // Basic container hardening
+                CapDrop: ["ALL"],
+                SecurityOpt: ["no-new-privileges:true"],
+
+                // Restart policy
+                RestartPolicy: {
+                    Name: "unless-stopped"
+                }
+            }
         });
 
-        // Start the containser
+        // 8. Start container
+
         await container.start();
-        
-        const responseCondition = await tcpHealthCheck(port)
-       
-          await containerLogs.call({docker},container.id)
-        return responseCondition
 
-       
+        console.log(`Container started: ${container.id}`);
 
-    
-}
-/*
-return the container logs after starting
-get the container id or name
-spawn a function with command to check contaier logs
-get back the logs
-*/
+        // 9. Start collecting logs without blocking deployment
 
-async function containerLogs(containerId) {
+        const logStream = await container.logs({
+            follow: true,
+            stdout: true,
+            stderr: true,
+            timestamps: true
+        });
 
-    const container = this.docker.getContainer(containerId);
-    console.log(container)
-    const stream = await container.logs({
-        follow: true,
-        stdout: true,
-        stderr: true,
-        timestamps: true
-    });
-    console.log(stream)
+        logStream.on("data", chunk => {
+            process.stdout.write(chunk.toString());
+        });
 
-    stream.on("data", (chunk) => {
-        console.log(chunk.toString());
-    });
+        logStream.on("error", err => {
+            console.error("Container log error:", err.message);
+        });
 
-    stream.on("error", (err) => {
-        console.error("Log error:", err);
-    });
-}
+        // 10. Wait for application readiness
 
-export async function tcpHealthCheck(port){
-    return new Promise((resolve, reject) => {
-        const startTime = Date.now()
-        const timeout = 1000
+        await tcpHealthCheck(hostPort, 30000);
 
-        function checkConnection(){
-            if(Date.now()-startTime >= timeout){
-                reject(new Error("server didnot responded withinn time"))
-                return
-            }
-            const socket = net.createConnection({
-                host: '127.0.0.1',
-                port: port
-            })
+        // 11. Generate accessible URL
 
-            socket.on("connect", ()=> {
-                console.log("connection happend in around: ",(Date.now()-startTime)/1000)
-                socket.destroy()
-                resolve(`http://localhost:${port}`)
-            })
+        const url = options.publicUrl ||
+            `http://localhost:${hostPort}`;
 
-            socket.on('error',(err)=>{
-                socket.destroy()
-                setTimeout(()=>{
-                    checkConnection()
-                },500)
-            })
+        // 12. Return deployment information
+
+        return {
+            status: "running",
+            deploymentId,
+            containerId: container.id,
+            containerName,
+            imageName,
+            hostPort,
+            containerPort,
+            url
+        };
+
+    } catch (error) {
+
+        console.error("Deployment failed:", error);
+
+        // Stop and remove failed container
+        if (container) {
+            try {
+                await container.stop({ t: 5 });
+            } catch {}
+
+            try {
+                await container.remove({ force: true });
+            } catch {}
         }
-        checkConnection()
-    })
+
+        throw error;
+    }
 }
 
 
-// export async function urlGenerator(port) {
-//     return new Promise((resolve, reject) => {
 
-//         const startTime = Date.now()
-//         const timeout = 10000
+export async function tcpHealthCheck(
+    port,
+    timeoutMs = 30000
+) {
+    const startedAt = Date.now();
 
-//         function checkConnection() {
+    while (Date.now() - startedAt < timeoutMs) {
 
-//             if (Date.now() - startTime >= timeout) {
-//                 reject(new Error('Server did not start within 10 seconds'))
-//                 return
-//             }
+        const connected = await new Promise(resolve => {
+            const socket = net.createConnection({
+                host: "127.0.0.1",
+                port
+            });
 
-//             const socket = net.createConnection({
-//                 host: '127.0.0.1',
-//                 port: port
-//             })
+            socket.setTimeout(1000);
 
-//             socket.on('connect', () => {
-//                 console.log("connection happend in around: ",(Date.now()-startTime)/1000)
-//                 socket.destroy()
-//                 resolve(`http://localhost:${port}`);  //Hardcoded for now
-//             })
+            socket.once("connect", () => {
+                socket.destroy();
+                resolve(true);
+            });
 
-//             socket.on('error', () => {
-//                 socket.destroy()
+            socket.once("error", () => {
+                socket.destroy();
+                resolve(false);
+            });
 
-//                 setTimeout(() => {
-//                     checkConnection()
-//                 }, 500)
-//             })
-//         }
+            socket.once("timeout", () => {
+                socket.destroy();
+                resolve(false);
+            });
+        });
 
-//         checkConnection()
-//     })
-// }
+        if (connected) {
+            console.log(`Application ready on port ${port}`);
+
+            return true;
+        }
+
+        await new Promise(resolve => setTimeout(resolve, 500));
+    }
+
+    throw new Error(
+        `Application failed to become ready on port ${port}`
+    );
+}
