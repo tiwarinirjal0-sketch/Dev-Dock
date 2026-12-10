@@ -1,78 +1,106 @@
-/*
-   -users upload a file 
-   -search for base files like package.json for node to identify what kind of language is project based on 
-   -return the type of language it is based upon
-*/
 
 import { searchFile } from "../../src/utils/helper.js";
 
-export async function ProjectTypeDetector(projectPath){
-    let markers = [];
+export async function ProjectTypeDetector(projectPath) {
+
     const baseForDetection = [
-                // JavaScript / TypeScript runtimes
-                { file: "package.json", type: "node" },
-                { file: "deno.json", type: "deno" },
-                { file: "deno.jsonc", type: "deno" },
+        // JavaScript / TypeScript
+        { file: "package.json", type: "node" },
+        { file: "deno.json", type: "deno" },
+        { file: "deno.jsonc", type: "deno" },
 
-                // Python
-                { file: "pyproject.toml", type: "python" },
-                { file: "requirements.txt", type: "python" },
-                { file: "Pipfile", type: "python" },
-                { file: "setup.py", type: "python" },
-                { file: "setup.cfg", type: "python" },
+        // Python
+        { file: "pyproject.toml", type: "python" },
+        { file: "requirements.txt", type: "python" },
+        { file: "Pipfile", type: "python" },
+        { file: "setup.py", type: "python" },
+        { file: "setup.cfg", type: "python" },
 
-                // PHP
-                { file: "composer.json", type: "php" },
+        // PHP
+        { file: "composer.json", type: "php" },
 
-                // Go
-                { file: "go.mod", type: "go" },
+        // Go
+        { file: "go.mod", type: "go" },
 
-                // Rust
-                { file: "Cargo.toml", type: "rust" },
+        // Rust
+        { file: "Cargo.toml", type: "rust" },
 
-                // Java - Maven and Gradle
-                { file: "pom.xml", type: "java" },
-                { file: "build.gradle", type: "java" },
-                { file: "build.gradle.kts", type: "java" },
+        // Java
+        { file: "pom.xml", type: "java" },
+        { file: "build.gradle", type: "java" },
+        { file: "build.gradle.kts", type: "java" },
 
-                // Ruby
-                { file: "Gemfile", type: "ruby" },
+        // Ruby
+        { file: "Gemfile", type: "ruby" },
 
-                // C# / .NET
-                { file: ".csproj", type: "dotnet" },
-                { file: ".sln", type: "dotnet" },
+        // C# / .NET
+        { file: ".csproj", type: "dotnet" },
+        { file: ".sln", type: "dotnet" },
 
-                // Elixir
-                { file: "mix.exs", type: "elixir" },
+        // Elixir
+        { file: "mix.exs", type: "elixir" },
 
-                // Dart / Flutter
-                { file: "pubspec.yaml", type: "dart" },
+        // Dart / Flutter
+        { file: "pubspec.yaml", type: "dart" },
 
-                // Swift
-                { file: "Package.swift", type: "swift" },
+        // Swift
+        { file: "Package.swift", type: "swift" },
 
-                // Scala
-                { file: "build.sbt", type: "scala" },
+        // Scala
+        { file: "build.sbt", type: "scala" },
 
-                // C / C++
-                { file: "CMakeLists.txt", type: "cpp" },
-                { file: "Makefile", type: "native" },
+        // C / C++
+        { file: "CMakeLists.txt", type: "cpp" },
 
-                // Docker
-                { file: "Dockerfile", type: "docker" },
-                { file: "docker-compose.yml", type: "docker-compose" },
-                { file: "compose.yaml", type: "docker-compose" },
-            ];
+        // Native build
+        { file: "Makefile", type: "native" },
 
-            for(const fileName of baseForDetection){
-                const detected = await searchFile(projectPath,fileName.file)
-                if(detected) markers.push(fileName)
-                
-            }
-            if(markers.length>1){
-                if(markers.includes({file:"DockerFile", type:"docker"}))return "Dockerfile"
-            }
+        // Docker
+        { file: "Dockerfile", type: "docker" },
+        { file: "docker-compose.yml", type: "docker-compose" },
+        { file: "compose.yaml", type: "docker-compose" },
+    ];
 
+    // Search for all supported marker files
+    const results = await Promise.all(
+        baseForDetection.map(async ({ file, type }) => {
+            const found = await searchFile(projectPath, file);
 
-            return markers[0].file
+            return found ? { file, type, path: found } : null;
+        })
+    );
+
+    const markers = results.filter(Boolean);
+
+    // No supported project files found
+    if (markers.length === 0) {
+        return {
+            status: 'unsupported',
+            runtime: null,
+            candidates: []
+        };
+    }
+
+    // Get unique detected runtimes
+    const candidates = [
+        ...new Set(markers.map(marker => marker.type))
+    ];
+
+    // Multiple different runtimes found
+    if (candidates.length > 1) {
+        return {
+            status: 'ambiguous',
+            runtime: null,
+            candidates,
+            markers
+        };
+    }
+
+    // One runtime identified
+    return {
+        status: 'detected',
+        runtime: candidates[0],
+        candidates,
+        markers
+    };
 }
