@@ -1,59 +1,62 @@
-import { error, log } from 'node:console';
-import { access, constants, readFile } from 'node:fs';
 import path from 'node:path';
-import decompress from 'decompress';
+import crypto from 'node:crypto';
+import { rm } from 'node:fs/promises';
+import Docker from 'dockerode';
 import { PROJECTS_DIR } from '../config/config.js';
-import { mkdir,stat,readdir } from 'node:fs/promises';
-import crypto from "node:crypto"
-import { trusted } from 'mongoose';
-import extract from 'extract-zip';
-import { type } from 'node:os'; ///home/nirjal/Projects/my-projects/devdock2/deployed-projects
-import { logger } from '../../lib/logger.js';
-import { projectDetector } from '../../services/core/projectDetector.js';
+import Deployment from '../model/Deployment.model.js';
+import { deployQueue } from '../../lib/queue.js';
 
-export async function ProjectController(req,res){
-     let receivedFile = req.file;
-     
-     try {
-        if(!req.file)return res.status(400).json({error:"please upload a file"})
-            const projectId = crypto.randomUUID()
-            const projectPath = path.join(PROJECTS_DIR, projectId) 
-            
+const docker = new Docker();
+const MAX_ACTIVE = 3;
 
-            const requiredInfos = await projectDetector(req.file.path, projectPath)
+export async function ProjectController(req, res) {
+  if (!req.file) return res.status(400).json({ error: 'Please upload a file' });
+  try {
+    const active = await Deployment.countDocuments({
+      user: req.user.userId,
+      status: { $in: ['queued', 'building', 'running'] },
+    });
+    if (active >= MAX_ACTIVE) {
+      await rm(req.file.path, { force: true }).catch(() => {});
+      return res.status(429).json({ error: `Limit reached: ${MAX_ACTIVE} active deployments. Delete one first.` });
+    }
 
-            
-        //     const buildInfos = await runCommand(requiredInfos.installCommand, projectPath, logger)
-        //     console.log("..................................................................................................")
-        //     console.log("..................................................................................................")
+    const d = await Deployment.create({
+      user: req.user.userId,
+      zipPath: req.file.path,
+      projectPath: path.join(PROJECTS_DIR, crypto.randomUUID()),
+    });
+    await deployQueue.add('deploy', { id: d._id }, { attempts: 1, removeOnComplete: true, removeOnFail: 100 });
+    return res.status(202).json({ id: d._id, status: 'queued' });
+  } catch (e) {
+    console.error(e);
+    return res.status(500).json({ error: 'Could not queue deployment' });
+  }
+}
 
-        //    const startInfos = await startApp(requiredInfos,PROJECTS_DIR, logger)
+export async function getDeployment(req, res) {
+  const d = await Deployment.findOne({ _id: req.params.id, user: req.user.userId })
+    .select('status url error createdAt updatedAt');
+  if (!d) return res.status(404).json({ error: 'Not found' });
+  res.json(d);
+}
 
+export async function listDeployments(req, res) {
+  const list = await Deployment.find({ user: req.user.userId })
+    .select('status url error createdAt')
+    .sort('-createdAt')
+    .limit(50);
+  res.json(list);
+}
 
-            
-        //     console.log('message reached')
+export async function deleteDeployment(req, res) {
+  const d = await Deployment.findOne({ _id: req.params.id, user: req.user.userId });
+  if (!d) return res.status(404).json({ error: 'Not found' });
 
-            // return res.status(201).json({
-            //     contents: requiredInfos,
-            //     message: "Project uploaded and extracted successfully"
-                
-                
-            //     });
-              
-                        
-        
-        
+  if (d.containerId) await docker.getContainer(d.containerId).remove({ force: true }).catch(() => {});
+  if (d.imageName) await docker.getImage(d.imageName).remove({ force: true }).catch(() => {});
+  await rm(d.projectPath, { recursive: true, force: true }).catch(() => {});
+  await d.deleteOne();
 
-     } catch (error) {
-        console.log(error.message)
-        console.log("error")
-
-        return res.status(500).json({
-            status:"failed",
-            errormessage :error.message,
-            errorstack:error.stack,
-            
-        })
-     }
-     
+  res.json({ deleted: true });
 }

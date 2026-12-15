@@ -52,9 +52,8 @@ export async function getUser(req, res) {
 
 export async function updateUser(req, res) {
     try {
-        const { userId } = req.user;
-        const data = req.body;
-        await UserModel.findByIdAndUpdate(userId, data);
+        const { profile, email } = req.body;
+        await UserModel.findByIdAndUpdate(userId, { profile, email });
         return res.status(200).send({ msg: 'User Updated Successfully' });
     } catch (err) {
         return res.status(500).send(err);
