@@ -9,7 +9,7 @@ services:
     ports: ["80:80"]
     volumes: ["/var/run/docker.sock:/var/run/docker.sock:ro"]
     networks: [devdock-net]
-    services:
+    
 
   redis:
     image: redis:7-alpine
