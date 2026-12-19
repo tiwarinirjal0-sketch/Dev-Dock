@@ -24,13 +24,23 @@ services:
     command: ["node", "workers/deploy.worker.js"]
     restart: unless-stopped
     environment:
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
+      REDIS_URL: redis://redis:6379
+      MONGO_URI: ${MONGO_URI:-mongodb://host.docker.internal:27017/devdock}
+      NODE_ENV: development
+      BASE_DOMAIN: ${BASE_DOMAIN:-localhost}
+      PUBLIC_SCHEME: ${PUBLIC_SCHEME:-http}
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - devdock-projects:/data/projects
+      - ./uploads:/data/uploads
     depends_on:
       - redis
 
 volumes:
   redis-data:
+  devdock-projects:
 networks:
   devdock-net:
     external: true

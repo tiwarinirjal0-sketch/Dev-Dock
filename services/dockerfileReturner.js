@@ -17,7 +17,11 @@ export async function findRoot(dir, markers, depth = 0) {
 }
 
 export async function generate(root, port = 3000) {
-  if (await has(root, "Dockerfile")) return { kind: "custom", port, dockerfile: null };
+  if (await has(root, "Dockerfile")) {
+    const dockerfile = await readFile(path.join(root, "Dockerfile"), "utf8");
+    const exposed = dockerfile.match(/^\s*EXPOSE\s+(\d+)/mi);
+    return { kind: "custom", port: exposed ? Number(exposed[1]) : port, dockerfile: null };
+  }
 
   if (await has(root, "package.json")) {
     const pkg = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));

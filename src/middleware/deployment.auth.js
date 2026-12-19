@@ -1,12 +1,17 @@
 import jwt from 'jsonwebtoken';
+import { AuthenticationError } from '../error/App.error.js';
 
 export function requireAuth(req, res, next) {
-  const token = req.headers.authorization?.split(' ')[1];
-  if (!token) return res.status(401).json({ error: 'Unauthorized' });
+  const authorization = req.headers.authorization;
+  if (!authorization?.startsWith('Bearer ')) {
+    throw new AuthenticationError('Authentication required');
+  }
+
   try {
+    const token = authorization.split(' ')[1];
     req.user = jwt.verify(token, process.env.JWT_SECRET_KEY);
     next();
-  } catch {
-    res.status(401).json({ error: 'Invalid token' });
+  } catch (error) {
+    throw new AuthenticationError('Invalid or expired access token', error);
   }
 }

@@ -2,7 +2,6 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import extract from 'extract-zip';
 // import { findRoot, generate } from '../dockerfile.js';
-import { portAllocator } from '../lib/portAllocator.js';
 import { containerGeneration } from './containerGeneration.js';
 import { findRoot,generate } from './dockerfileReturner.js';
 const MARKERS = ["Dockerfile","package.json","requirements.txt","pyproject.toml","go.mod","index.html"];
@@ -26,6 +25,5 @@ export async function projectDetector(filePath, projectPath) {
   const plan = await generate(root);
   if (plan.dockerfile) await writeFile(path.join(root, "Dockerfile"), plan.dockerfile.trim());
 
-  const port = await portAllocator();
   return containerGeneration(root, plan.port);
 }

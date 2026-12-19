@@ -8,9 +8,13 @@ import { projectDetector } from '../services/projectDetector.js';
 
 await connectDB();
 
-new Worker('deploy', async (job) => {
+const worker = new Worker('deploy', async (job) => {
   const { id } = job.data;
   const d = await Deployment.findById(id);
+  if (!d) {
+    console.error(`Deployment ${id} no longer exists; skipping job`);
+    return;
+  }
   await Deployment.updateOne({ _id: id }, { status: 'building' });
   try {
     const r = await projectDetector(d.zipPath, d.projectPath);
@@ -27,5 +31,13 @@ new Worker('deploy', async (job) => {
   }
 }, { connection, concurrency: 2 });
 
-  console.log('Worker ready');
-  
+console.log('Worker ready');
+
+const shutdown = async (signal) => {
+  console.log(`${signal} received; closing worker`);
+  await worker.close();
+  await connection.quit();
+  process.exit(0);
+};
+process.once('SIGINT', () => shutdown('SIGINT'));
+process.once('SIGTERM', () => shutdown('SIGTERM'));

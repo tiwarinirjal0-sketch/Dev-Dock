@@ -1,61 +1,66 @@
 import UserModel from '../model/User.model.js';
 import jwt from 'jsonwebtoken';
 import { hashPassword, comparePassword } from '../utils/helper.js';
+import {
+    ConflictError,
+    ValidationError,
+    AuthenticationError,
+    NotFoundError,
+} from '../error/App.error.js';
 
 export async function register(req, res) {
-    try {
-        const { username, password, email, profile } = req.body;
+    const { username, password, email, profile } = req.body;
 
-        const existingUsername = await UserModel.findOne({ username });
-        if (existingUsername) return res.status(400).send({ error: 'Username already exists!' });
-
-        const existingEmail = await UserModel.findOne({ email });
-        if (existingEmail) return res.status(400).send({ error: 'Email already registered!' });
-
-        const hashedPassword = await hashPassword(password);
-        await new UserModel({ username, password: hashedPassword, profile: profile || '', email }).save();
-
-        return res.status(201).send({ msg: 'User Registered Successfully.' });
-    } catch (err) {
-        return res.status(500).send(err);
+    if (!username || !password || !email) {
+        throw new ValidationError('Username, password, and email are required', [
+            ...(!username ? [{ field: 'username', message: 'Username is required' }] : []),
+            ...(!password ? [{ field: 'password', message: 'Password is required' }] : []),
+            ...(!email ? [{ field: 'email', message: 'Email is required' }] : []),
+        ]);
     }
+
+    if (await UserModel.findOne({ username })) throw new ConflictError('Username already exists', { field: 'username' });
+    if (await UserModel.findOne({ email })) throw new ConflictError('Email already registered', { field: 'email' });
+
+    const hashedPassword = await hashPassword(password);
+    await new UserModel({ username, password: hashedPassword, profile: profile || '', email }).save();
+
+    return res.status(201).send({ success: true, msg: 'User Registered Successfully.' });
 }
 
 export async function login(req, res) {
-    try {
-        const { username, password } = req.body;
+    const { username, password } = req.body;
 
-        const user = await UserModel.findOne({ username });
-        if (!user) return res.status(404).send({ error: 'User Not Found' });
+    const user = await UserModel.findOne({ username });
+    if (!user) throw new AuthenticationError('Invalid username or password');
 
-        const isMatch = await comparePassword(password, user.password);
-        if (!isMatch) return res.status(400).send({ error: 'Invalid Password' });
+    const isMatch = await comparePassword(password, user.password);
+    if (!isMatch) throw new AuthenticationError('Invalid username or password');
 
-        const token = jwt.sign({ userId: user._id, username: user.username }, process.env.JWT_SECRET_KEY, { expiresIn: '7d' });
+    const token = jwt.sign(
+        { userId: user._id, username: user.username },
+        process.env.JWT_SECRET_KEY,
+        { expiresIn: '7d' },
+    );
 
-        return res.status(200).send({ msg: 'Login Successful', token });
-    } catch (err) {
-        return res.status(500).send(err);
-    }
+    return res.status(200).send({ success: true, msg: 'Login Successful', token });
 }
 
 export async function getUser(req, res) {
-    try {
-        const { username } = req.params;
-        const user = await UserModel.findOne({ username }).select('-password');
-        if (!user) return res.status(404).send({ error: 'User Not Found' });
-        return res.status(200).send(user);
-    } catch (err) {
-        return res.status(500).send(err);
-    }
+    const { username } = req.params;
+    const user = await UserModel.findOne({ username }).select('-password');
+    if (!user) throw new NotFoundError('User');
+    return res.status(200).send({ success: true, data: user });
 }
 
 export async function updateUser(req, res) {
-    try {
-        const { profile, email } = req.body;
-        await UserModel.findByIdAndUpdate(userId, { profile, email });
-        return res.status(200).send({ msg: 'User Updated Successfully' });
-    } catch (err) {
-        return res.status(500).send(err);
-    }
+    const { profile, email } = req.body;
+    const userId = req.user.userId;
+    const user = await UserModel.findByIdAndUpdate(
+        userId,
+        { profile, email },
+        { new: true, runValidators: true, projection: '-password' },
+    );
+    if (!user) throw new NotFoundError('User');
+    return res.status(200).send({ success: true, msg: 'User Updated Successfully', data: user });
 }

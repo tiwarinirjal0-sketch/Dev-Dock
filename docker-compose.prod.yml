@@ -1,0 +1,66 @@
+services:
+  traefik:
+    image: traefik:v3.6
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network=devdock-net
+      - --entrypoints.web.address=:80
+    ports:
+      - "80:80"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [devdock-net]
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    networks: [devdock-net]
+
+  api:
+    build: .
+    restart: unless-stopped
+    env_file: [.env]
+    environment:
+      NODE_ENV: production
+      REDIS_URL: redis://redis:6379
+      UPLOAD_DIR: /data/uploads
+      PROJECTS_DIR: /data/projects
+    volumes:
+      - devdock-data:/data
+    depends_on: [redis]
+    networks: [devdock-net]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: devdock-net
+      traefik.http.routers.devdock-api.rule: Host(`api.${BASE_DOMAIN}`)
+      traefik.http.routers.devdock-api.entrypoints: web
+      traefik.http.services.devdock-api.loadbalancer.server.port: "5000"
+
+  worker:
+    build: .
+    restart: unless-stopped
+    command: ["node", "workers/deploy.worker.js"]
+    env_file: [.env]
+    environment:
+      NODE_ENV: production
+      REDIS_URL: redis://redis:6379
+      PROJECTS_DIR: /data/projects
+      UPLOAD_DIR: /data/uploads
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - devdock-data:/data
+    depends_on: [redis]
+    networks: [devdock-net]
+
+volumes:
+  redis-data:
+  devdock-data:
+
+networks:
+  devdock-net:
+    external: true

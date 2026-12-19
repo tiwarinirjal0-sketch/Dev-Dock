@@ -91,7 +91,7 @@ Stop any host `nginx`/`apache` first, they occupy port 80 and Traefik will not r
 `.env`:
 ```env
 PORT=5000
-MONGODB_URI=mongodb://127.0.0.1:27017/devdock
+MONGO_URI=mongodb://127.0.0.1:27017/devdock
 JWT_SECRET_KEY=<long random string>
 REDIS_URL=redis://127.0.0.1:6379
 PROJECTS_DIR=/absolute/path/to/deployed-projects
@@ -103,7 +103,7 @@ PUBLIC_SCHEME=http
 
 Run (two processes):
 ```bash
-node index.js                    # API
+node src/index.js               # API
 node workers/deploy.worker.js    # worker
 ```
 
@@ -119,7 +119,7 @@ All `/api/deployments` routes require `Authorization: Bearer <token>`.
 | POST | `/api/auth/login` | `{username, password}` | `200 {token}` (JWT, 7 days) |
 | GET | `/api/auth/:username` | | user without password |
 | PUT/PATCH | `/api/auth/...` (updateUser, auth required) | `{profile, email}` only | `200` |
-| POST | `/api/deployments` | form-data, field `file` (.zip) | `202 {id, status:"queued"}` |
+| POST | `/api/deployments` | form-data, field `file` or `project` (.zip) | `202 {id, status:"queued"}` |
 | GET | `/api/deployments` | | last 50 of the user's deployments |
 | GET | `/api/deployments/:id` | | `{status, url, error, createdAt, updatedAt}` |
 | DELETE | `/api/deployments/:id` | | removes container, image, folder, record |
