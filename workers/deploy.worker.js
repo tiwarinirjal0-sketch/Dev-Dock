@@ -17,13 +17,17 @@ const worker = new Worker('deploy', async (job) => {
   }
   await Deployment.updateOne({ _id: id }, { status: 'building' });
   try {
-    const r = await projectDetector(d.zipPath, d.projectPath);
+    const r = await projectDetector(d.zipPath, d.projectPath, d.siteName);
     await Deployment.updateOne({ _id: id }, {
       status: 'running', url: r.url, hostPort: r.hostPort,
       containerId: r.containerId, imageName: r.imageName,
     });
   } catch (e) {
-    await Deployment.updateOne({ _id: id }, { status: 'failed', error: e.message });
+    console.error(`Deployment ${id} failed`, e);
+    await Deployment.updateOne({ _id: id }, {
+      status: 'failed',
+      error: 'Deployment failed. Check the project archive and try again.',
+    });
     await rm(d.projectPath, { recursive: true, force: true }).catch(() => {});
     throw e;
   } finally {

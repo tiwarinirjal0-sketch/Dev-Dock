@@ -3,6 +3,7 @@ import net from "node:net";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
+import { normalizeSiteName } from "../src/utils/siteName.js";
 
 const docker = new Docker();
 const DEFAULT_MEMORY = 512 * 1024 * 1024;
@@ -12,7 +13,7 @@ const NETWORK = "devdock-net";
 export async function containerGeneration(projectPath, containerPort, options = {}) {
   const environment = options.environment ?? {};
   const deploymentId = randomUUID();
-  const sub = deploymentId.slice(0, 8);
+  const sub = options.siteName ? normalizeSiteName(options.siteName) : deploymentId.slice(0, 8);
   const imageName = `devdock-${deploymentId}:latest`;
   const containerName = `devdock-${deploymentId}`;
   const host = `${sub}.${process.env.BASE_DOMAIN || "localhost"}`;

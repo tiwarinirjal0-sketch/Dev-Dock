@@ -22,7 +22,7 @@ function DeploymentRow({ deployment, onDelete }: Props) {
     <article className="deployment-row">
       <div className="deployment-main">
         <div className="deployment-title-line">
-          <Link className="deployment-id" to={`/deployments/${id}`}>{id}</Link>
+          <Link className="deployment-id" to={`/deployments/${id}`}>{deployment.siteName || id}</Link>
           <StatusBadge status={deployment.status} />
         </div>
         {deployment.status === "running" && deployment.url && (

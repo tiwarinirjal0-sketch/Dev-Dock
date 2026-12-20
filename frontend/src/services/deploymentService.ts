@@ -11,8 +11,9 @@ export async function getDeployment(id: string, signal?: AbortSignal) {
   return response.data.data;
 }
 
-export async function createDeployment(file: File, onUploadProgress: (progress: number) => void) {
+export async function createDeployment(file: File, siteName: string, onUploadProgress: (progress: number) => void) {
   const body = new FormData();
+  body.append("siteName", siteName);
   body.append("file", file);
   const response = await api.post<{ id: string }>("/api/deployments", body, {
     onUploadProgress: (event) => {

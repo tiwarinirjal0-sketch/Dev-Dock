@@ -31,8 +31,8 @@ api.interceptors.response.use(
 );
 
 export function getErrorMessage(error: unknown, fallback: string): string {
-  if (axios.isAxiosError<{ message?: string; msg?: string }>(error)) {
-    return error.response?.data?.message ?? error.response?.data?.msg ?? fallback;
+  if (axios.isAxiosError<{ message?: string; msg?: string; error?: { message?: string } }>(error)) {
+    return error.response?.data?.error?.message ?? error.response?.data?.message ?? error.response?.data?.msg ?? fallback;
   }
   return fallback;
 }

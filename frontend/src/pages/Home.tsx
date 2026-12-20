@@ -7,12 +7,14 @@ import ConfirmDialog from "../components/common/ConfirmDialog";
 import DeploymentRow from "../components/common/DeploymentRow";
 import EmptyState from "../components/common/EmptyState";
 import Loader from "../components/common/Loader";
+import TextField from "../components/common/TextField";
 import { createDeployment, deleteDeployment, getDeployment, listDeployments } from "../services/deploymentService";
 import { getErrorMessage } from "../services/api";
 import { deploymentId } from "../services/deploymentUtils";
 import type { Deployment } from "../types";
 
 const MAX_FILE_SIZE = 50 * 1024 * 1024;
+const SITE_NAME_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
 const isActive = (deployment: Deployment) => deployment.status === "queued" || deployment.status === "building";
 
 export default function Home() {
@@ -20,6 +22,7 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [uploadError, setUploadError] = useState("");
+  const [siteName, setSiteName] = useState("");
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Deployment | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -81,6 +84,10 @@ export default function Home() {
   const handleFile = async (file?: File) => {
     setUploadError("");
     if (!file) return;
+    if (!SITE_NAME_PATTERN.test(siteName)) {
+      setUploadError("Enter a site name of 3–40 lowercase letters, numbers, or hyphens before choosing the ZIP.");
+      return;
+    }
     if (!file.name.toLowerCase().endsWith(".zip")) {
       setUploadError("Choose a .zip archive to deploy.");
       return;
@@ -91,7 +98,7 @@ export default function Home() {
     }
     setUploadProgress(0);
     try {
-      const id = await createDeployment(file, setUploadProgress);
+      const id = await createDeployment(file, siteName, setUploadProgress);
       navigate(`/deployments/${id}`);
     } catch (error) {
       const status = axios.isAxiosError(error) ? error.response?.status : undefined;
@@ -136,7 +143,21 @@ export default function Home() {
 
       <section className="panel upload-panel" aria-label="Upload deployment archive">
         <div className="upload-icon"><FileArchive size={20} /></div>
-        <div><h2>Deploy from a ZIP</h2><p>Choose a project archive up to 50 MB.</p></div>
+        <div className="upload-copy">
+          <h2>Deploy from a ZIP</h2>
+          <p>Choose a project archive up to 50 MB.</p>
+          <TextField
+            label="Site name"
+            name="siteName"
+            value={siteName}
+            onChange={(event) => setSiteName(event.target.value.toLowerCase())}
+            placeholder="nirjal"
+            autoComplete="off"
+            maxLength={40}
+            pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]"
+            hint={`Your site will use ${siteName || "your-name"}.${import.meta.env.VITE_BASE_DOMAIN || "your-domain.com"} (wildcard DNS required).`}
+          />
+        </div>
         <Button variant="secondary" onClick={() => fileInput.current?.click()} disabled={uploadProgress !== null}>Choose file</Button>
       </section>
 

@@ -4,6 +4,7 @@ export function validateEnvironment() {
   const production = process.env.NODE_ENV === 'production';
   const mongoUri = process.env.MONGO_URI || process.env.MONGODB_URI;
   const jwtSecret = process.env.JWT_SECRET_KEY;
+  const corsOrigins = (process.env.CORS_ORIGINS || '').split(',').map((origin) => origin.trim()).filter(Boolean);
   const required = [];
 
   if (!mongoUri) required.push('MONGO_URI');
@@ -16,6 +17,7 @@ export function validateEnvironment() {
     });
   }
   if (!process.env.BASE_DOMAIN && production) required.push('BASE_DOMAIN');
+  if (production && corsOrigins.length === 0) required.push('CORS_ORIGINS');
   if (required.length) {
     throw new AppError(`Missing required environment variables: ${required.join(', ')}`, {
       code: 'CONFIG_ERROR',
@@ -33,5 +35,6 @@ export function validateEnvironment() {
     mongoUri,
     redisUrl: process.env.REDIS_URL || 'redis://127.0.0.1:6379',
     port: Number(process.env.PORT || 5000),
+    corsOrigins,
   };
 }

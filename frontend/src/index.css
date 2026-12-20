@@ -49,6 +49,8 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .btn-text:hover:not(:disabled) { color: #201f1a; }
 .panel { border: 1px solid #e1ddd3; border-radius: 9px; background: #fbfaf7; }
 .upload-panel { display: flex; align-items: center; gap: 14px; padding: 17px 18px; }
+.upload-copy { min-width: 0; flex: 1; }
+.upload-copy .field { max-width: 420px; margin-top: 12px; }
 .upload-icon { width: 38px; height: 38px; display: grid; place-items: center; flex: 0 0 auto; border: 1px solid #e2ded4; border-radius: 7px; color: #655f53; }
 .upload-panel h2, .section-heading h2, .panel-heading h2, .detail-card h2 { margin: 0; font-size: 13px; font-weight: 650; letter-spacing: -.01em; }
 .upload-panel p, .section-heading p { margin: 5px 0 0; color: #777365; font-size: 12px; }

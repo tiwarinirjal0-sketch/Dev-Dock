@@ -120,14 +120,14 @@ All `/api/deployments` routes require `Authorization: Bearer <token>`.
 | POST | `/api/auth/login` | `{username, password}` | `200 {token}` (JWT, 7 days) |
 | GET | `/api/auth/:username` | | user without password |
 | PUT/PATCH | `/api/auth/...` (updateUser, auth required) | `{profile, email}` only | `200` |
-| POST | `/api/deployments` | form-data, field `file` or `project` (.zip) | `202 {id, status:"queued"}` |
+| POST | `/api/deployments` | form-data, fields `siteName` and `file` or `project` (.zip) | `202 {id, siteName, status:"queued"}` |
 | GET | `/api/deployments` | | last 50 of the user's deployments |
 | GET | `/api/deployments/:id` | | `{status, url, error, createdAt, updatedAt}` |
 | DELETE | `/api/deployments/:id` | | removes container, image, folder, record |
 
 Status values: `queued`, `building`, `running`, `failed`.
 
-Limits: zip only, 50 MB upload, max 3 active deployments per user (`429` beyond that), 10 min build timeout, extraction capped at 5000 files / 300 MB, symlinks rejected.
+Site names are globally unique subdomain prefixes (3–40 lowercase letters, digits, or hyphens; reserved names are blocked). For example, `nirjal` becomes `https://nirjal.yourdomain.com`. Wildcard DNS for `*.yourdomain.com` must point to the server. Limits: zip only, 50 MB upload, max 3 active deployments per user (`429` beyond that), 10 min build timeout, extraction capped at 5000 files / 300 MB, symlinks rejected.
 
 ### Test it
 Use a zip containing `package.json` (`"scripts":{"start":"node index.js"}`) and an `index.js` that serves `/api/test` on `process.env.PORT`. Upload, poll until `running`, then open `<url>/api/test`.

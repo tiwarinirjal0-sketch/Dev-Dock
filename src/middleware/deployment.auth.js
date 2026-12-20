@@ -9,7 +9,7 @@ export function requireAuth(req, res, next) {
 
   try {
     const token = authorization.split(' ')[1];
-    req.user = jwt.verify(token, process.env.JWT_SECRET_KEY);
+    req.user = jwt.verify(token, process.env.JWT_SECRET_KEY, { algorithms: ['HS256'] });
     next();
   } catch (error) {
     throw new AuthenticationError('Invalid or expired access token', error);

@@ -3,6 +3,7 @@ export type DeploymentStatus = "queued" | "building" | "running" | "failed";
 export interface Deployment {
   _id?: string;
   id?: string;
+  siteName?: string;
   status: DeploymentStatus;
   url?: string | null;
   error?: string | null;

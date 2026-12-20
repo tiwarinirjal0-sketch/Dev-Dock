@@ -4,16 +4,19 @@ import cors from 'cors';
 import { connectDB } from './config/db.js';
 import authRoute from './routes/auth.route.js';
 import deploymentRoute from './routes/deployment.route.js'
-import multer from 'multer';
 import { errorHandler, notFoundHandler } from './middleware/error.middleware.js';
 import { validateEnvironment } from './config/environment.js';
 dotenv.config();
 
 const app = express();
-app.use(express.json());
-app.use(cors());
-
 const config = validateEnvironment();
+app.disable('x-powered-by');
+app.use(express.json({ limit: '32kb' }));
+app.use(cors({
+    origin: config.isProduction ? config.corsOrigins : true,
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+}));
 
 app.use('/api/auth', authRoute);
 app.use('/api/deployments', deploymentRoute)

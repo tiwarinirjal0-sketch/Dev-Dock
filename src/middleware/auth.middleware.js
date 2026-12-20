@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import UserModel from '../model/User.model.js';
-import { AuthenticationError, NotFoundError } from '../error/App.error.js';
+import { AuthenticationError } from '../error/App.error.js';
 
 export async function auth(req, res, next) {
     const authorization = req.headers.authorization;
@@ -8,7 +8,7 @@ export async function auth(req, res, next) {
 
     try {
         const token = authorization.split(' ')[1];
-        const decoded = jwt.verify(token, process.env.JWT_SECRET_KEY);
+        const decoded = jwt.verify(token, process.env.JWT_SECRET_KEY, { algorithms: ['HS256'] });
         req.user = decoded;
         next();
     } catch (error) {
@@ -21,7 +21,7 @@ export async function verifyUser(req, res, next) {
     if (!username) throw new AuthenticationError('Username is required');
 
     const user = await UserModel.findOne({ username });
-    if (!user) throw new NotFoundError('User');
+    if (!user) throw new AuthenticationError('Invalid username or password');
     next();
 }
 

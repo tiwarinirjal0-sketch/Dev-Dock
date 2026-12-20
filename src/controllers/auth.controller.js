@@ -19,8 +19,9 @@ export async function register(req, res) {
         ]);
     }
 
-    if (await UserModel.findOne({ username })) throw new ConflictError('Username already exists', { field: 'username' });
-    if (await UserModel.findOne({ email })) throw new ConflictError('Email already registered', { field: 'email' });
+    if (await UserModel.findOne({ $or: [{ username }, { email }] })) {
+        throw new ConflictError('Username or email is already in use');
+    }
 
     const hashedPassword = await hashPassword(password);
     await new UserModel({ username, password: hashedPassword, profile: profile || '', email }).save();
@@ -40,7 +41,7 @@ export async function login(req, res) {
     const token = jwt.sign(
         { userId: user._id, username: user.username },
         process.env.JWT_SECRET_KEY,
-        { expiresIn: '7d' },
+        { expiresIn: '7d', algorithm: 'HS256' },
     );
 
     return res.status(200).send({ success: true, msg: 'Login Successful', token });
@@ -48,7 +49,7 @@ export async function login(req, res) {
 
 export async function getUser(req, res) {
     const { username } = req.params;
-    const user = await UserModel.findOne({ username }).select('-password');
+    const user = await UserModel.findOne({ username, _id: req.user.userId }).select('-password');
     if (!user) throw new NotFoundError('User');
     return res.status(200).send({ success: true, data: user });
 }

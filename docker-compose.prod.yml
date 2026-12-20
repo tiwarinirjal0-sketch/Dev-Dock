@@ -45,6 +45,8 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        VITE_BASE_DOMAIN: ${BASE_DOMAIN:-your-domain.com}
     restart: unless-stopped
     depends_on: [api]
     networks: [devdock-net]

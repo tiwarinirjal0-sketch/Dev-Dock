@@ -32,7 +32,7 @@ function normalizeError(error) {
   }
 
   if (error?.name === 'CastError') {
-    return new ValidationError(`Invalid ${error.path}: ${error.value}`);
+    return new ValidationError('Invalid input');
   }
 
   if (error?.code === 11000) {
@@ -49,7 +49,7 @@ function normalizeError(error) {
   }
 
   return new AppError(
-    process.env.NODE_ENV === 'production' ? 'An unexpected error occurred' : error?.message,
+    'An unexpected error occurred',
     { code: 'INTERNAL_ERROR', statusCode: 500, cause: error, isOperational: false },
   );
 }
@@ -59,14 +59,13 @@ export function notFoundHandler(req, res, next) {
     success: false,
     error: {
       code: 'ROUTE_NOT_FOUND',
-      message: `Route ${req.method} ${req.originalUrl} not found`,
+      message: 'Route not found',
     },
   });
 }
 
 export function errorHandler(error, req, res, next) {
   const normalized = normalizeError(error);
-  const isProduction = process.env.NODE_ENV === 'production';
 
   if (!normalized.isOperational) {
     console.error(`[${req.method} ${req.originalUrl}]`, normalized);
@@ -83,12 +82,6 @@ export function errorHandler(error, req, res, next) {
   };
 
   if (normalized.details) response.error.details = normalized.details;
-
-  if (!isProduction) {
-    response.error.name = normalized.name;
-    response.error.stack = normalized.stack;
-    if (normalized.cause) response.error.cause = normalized.cause.message;
-  }
 
   res.status(normalized.statusCode).json(response);
 }
