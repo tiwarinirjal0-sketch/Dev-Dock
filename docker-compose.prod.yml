@@ -34,14 +34,27 @@ services:
       - devdock-data:/data
     depends_on: [redis]
     networks: [devdock-net]
-    ports:
-      - "5000:5000"
     labels:
       traefik.enable: "true"
       traefik.docker.network: devdock-net
       traefik.http.routers.devdock-api.rule: Host(`api.${BASE_DOMAIN}`)
       traefik.http.routers.devdock-api.entrypoints: web
       traefik.http.services.devdock-api.loadbalancer.server.port: "5000"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on: [api]
+    networks: [devdock-net]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: devdock-net
+      traefik.http.routers.devdock-frontend.rule: HostRegexp(`.+`)
+      traefik.http.routers.devdock-frontend.entrypoints: web
+      traefik.http.routers.devdock-frontend.priority: "1"
+      traefik.http.services.devdock-frontend.loadbalancer.server.port: "8080"
 
   worker:
     build: .

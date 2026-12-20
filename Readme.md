@@ -17,6 +17,7 @@ Client -> API (Express) -> Redis queue (BullMQ) -> Worker -> Docker -> Traefik -
 | Part | Role |
 |---|---|
 | Express API | Auth, receives zip, creates a `Deployment` record, enqueues a job, returns `202` immediately |
+| React frontend | Vite-built static UI, served by an unprivileged Nginx container; `/api/*` is proxied internally to Express |
 | MongoDB | Users and deployments |
 | Redis + BullMQ | Job queue (`deploy` queue), limits parallel builds |
 | Worker (separate process) | Extracts zip, builds image, starts container, updates status |
@@ -59,15 +60,15 @@ services/
   build.js                       optional Nixpacks, falls back to generate()
 src/
   config/db.js, config.js        Mongo connection, PROJECTS_DIR
-  controller/auth.controller.js  register, login, getUser, updateUser
-  controller/deployment.controller.js  upload, get, list, delete
-  middleware/auth.js             requireAuth (JWT)
+  controllers/                    auth and deployment endpoints
+  middleware/                     auth and centralized errors
   model/User.model.js, Deployment.model.js
   routes/auth.route.js, deployment.route.js
   utils/helper.js                bcrypt helpers, runCommand
 docker-compose.traefik.yml       Traefik only (local dev)
 docker-compose.prod.yml          Full stack (production)
 Dockerfile                       DevDock's own image (API + worker)
+frontend/                        React/Vite app, Nginx config and production Dockerfile
 ```
 
 Files from the earlier version that are **deleted/obsolete**: `projectTypeDetector.js`, `projectConfig.js`, `rootDetector.js`, `lockfileDetector.js`, `packageManagerDetector.js`, `scriptsDetector.js`, `frameworkDetector.js`, `dependecyInstaller.js`, `urlGenerator.js`, `reverseproxy.js`, `portAllocator`.
@@ -136,14 +137,16 @@ Use a zip containing `package.json` (`"scripts":{"start":"node index.js"}`) and 
 ## 5. Production
 
 1. Linux VPS (4 GB+ RAM), install Docker (`curl -fsSL https://get.docker.com | sh`).
-2. Domain with wildcard DNS: `A *.yourdomain.com -> server IP` and `A api.yourdomain.com -> server IP`.
-3. Clone repo, `docker network create devdock-net`, create `.env` with `BASE_DOMAIN=yourdomain.com`, a new `JWT_SECRET_KEY`, `UPLOAD_DIR=/data/projects/uploads`, `PROJECTS_DIR=/data/projects`.
-4. `docker compose -f docker-compose.prod.yml up -d --build`.
+2. With a domain, point `*.yourdomain.com` and `api.yourdomain.com` to the server. With only an EC2 IP, skip DNS for now.
+3. Clone repo and create `devdock-net`. Set `.env` to production with Atlas `MONGO_URI`, a new `JWT_SECRET_KEY`, `BASE_DOMAIN` (domain or EC2 public IP), and `PUBLIC_SCHEME=http` while using IP-only access.
+4. Run `docker compose -f docker-compose.prod.yml up -d --build`. It builds the frontend and serves it through Traefik; frontend API requests are proxied internally, so no public API URL or port 5000 is needed.
 5. Firewall: allow only 22, 80, 443. Never expose 6379 or 27017.
-6. Add HTTPS: Traefik + Let's Encrypt (wildcard needs the DNS challenge), then set `PUBLIC_SCHEME=https`.
+6. Add HTTPS after configuring a domain and TLS in Traefik; wildcard certificates require DNS challenge. Then set `PUBLIC_SCHEME=https`.
 7. Daily cron: `docker image prune -f && docker builder prune -f --filter until=24h`.
 
 In production the API and worker share the `projects` volume, so the multer upload folder must live inside it, or the worker cannot find the zip. The worker mounts `/var/run/docker.sock`.
+
+With only an EC2 public IP, open `http://<EC2-PUBLIC-IP>` for the dashboard. The frontend proxies `/api/*` to the API internally, so port 5000 does not need to be public. Deployed-project subdomains and HTTPS still require a domain with wildcard DNS and TLS configuration.
 
 ---
 
@@ -175,7 +178,7 @@ In production the API and worker share the `projects` volume, so the multer uplo
 4. Stop / restart / redeploy, per-deployment env vars
 5. HTTPS with Let's Encrypt
 6. Re-sync DB status with real container state on startup, cleanup job for old resources
-7. Frontend (dashboard: upload, status, url, logs, delete)
+7. Improve frontend dashboard (logs, stop/restart/redeploy)
 8. Docker Compose / multi-service full-stack support, monitoring and alerts
 
 ---
