@@ -11,32 +11,7 @@ services:
     networks: [devdock-net]
     
 
-  redis:
-    image: redis:7-alpine
-    container_name: devdock-redis
-    restart: unless-stopped
-    volumes:
-      - redis-data:/data
-
-  worker:
-    build: .
-    container_name: devdock-worker
-    command: ["node", "workers/deploy.worker.js"]
-    restart: unless-stopped
-    environment:
-      REDIS_URL: redis://redis:6379
-      MONGO_URI: ${MONGO_URI:-mongodb://host.docker.internal:27017/devdock}
-      NODE_ENV: development
-      BASE_DOMAIN: ${BASE_DOMAIN:-localhost}
-      PUBLIC_SCHEME: ${PUBLIC_SCHEME:-http}
-    extra_hosts:
-      - host.docker.internal:host-gateway
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      - devdock-projects:/data/projects
-      - ./uploads:/data/uploads
-    depends_on:
-      - redis
+ 
 
 volumes:
   redis-data:
