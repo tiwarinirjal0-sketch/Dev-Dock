@@ -3,12 +3,13 @@ import { deleteDeployment, getDeployment, listDeployments, ProjectController } f
 import multer from "multer";
 import { requireAuth } from "../middleware/deployment.auth.js";
 import { UploadError } from "../error/App.error.js";
+import { UPLOAD_DIR } from "../config/config.js";
 
 const router = Router();
 
 const upload = multer({
-  dest: process.env.UPLOAD_DIR || "uploads/",
-  limits: { fileSize: 50 * 1024 * 1024, files: 1, fields: 1, parts: 2 },
+  dest: UPLOAD_DIR,
+  limits: { fileSize: 50 * 1024 * 1024, files: 1, fields: 20, fieldSize: 512 * 1024, parts: 30 },
   fileFilter: (req, file, cb) =>
     file.originalname.toLowerCase().endsWith(".zip")
       ? cb(null, true)

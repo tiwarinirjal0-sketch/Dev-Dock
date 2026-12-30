@@ -7,6 +7,14 @@ export interface Deployment {
   status: DeploymentStatus;
   url?: string | null;
   error?: string | null;
+  builder?: string | null;
+  port?: number | null;
+  rootDir?: string | null;
+  healthPath?: string | null;
+  installCommand?: string | null;
+  buildCommand?: string | null;
+  startCommand?: string | null;
+  envKeys?: string[];
   createdAt: string;
   updatedAt?: string;
 }

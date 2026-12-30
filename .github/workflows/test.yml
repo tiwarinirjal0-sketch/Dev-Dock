@@ -1,0 +1,52 @@
+name: Tests
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install zip CLI (needed for test fixture creation)
+        run: sudo apt-get update && sudo apt-get install -y zip
+
+      - name: Create Docker network
+        run: docker network create devdock-net || true
+
+      - name: Start Traefik (for worker integration)
+        run: |
+          docker compose -f docker-compose.traefik.yml up -d || true
+        continue-on-error: true
+
+      - name: Run unit tests (no Docker required)
+        run: |
+          npm test -- lib/test/environment.test.js lib/test/secrets.test.js lib/test/deploymentOptions.test.js lib/test/projecttype.test.js lib/test/archive.test.js lib/test/fullPipeline.test.js lib/test/security.test.js lib/test/errors.test.js
+
+      - name: Run all tests
+        run: npm test
+
+      - name: Stop Traefik
+        if: always()
+        run: docker compose -f docker-compose.traefik.yml down || true

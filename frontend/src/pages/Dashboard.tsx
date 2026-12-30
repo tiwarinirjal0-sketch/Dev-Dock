@@ -9,16 +9,16 @@ import { getErrorMessage } from "../services/api";
 import type { Deployment } from "../types";
 
 const steps = ["Queued", "Extract", "Build image", "Start container", "Health check", "Live"];
-const exampleLog = [
-  ["00:00.0", "sys", "Deployment queued"],
-  ["00:01.2", "sys", "Preparing project archive"],
-  ["00:02.4", "build", "Preparing build environment"],
-];
 
 function formatDate(value?: string) {
   if (!value) return "—";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
+function ConfigRow({ label, value }: { label: string; value?: string | number | null }) {
+  if (value === undefined || value === null || value === "") return null;
+  return <div><dt>{label}</dt><dd>{String(value)}</dd></div>;
 }
 
 export default function Dashboard() {
@@ -61,6 +61,8 @@ export default function Dashboard() {
   if (error || !deployment) return <section className="page"><div className="panel error-state"><p role="alert">{error || "Deployment not found."}</p><Link className="text-link" to="/">Back to deployments</Link></div></section>;
 
   const activeStage = deployment.status === "queued" ? 0 : deployment.status === "building" ? 2 : deployment.status === "running" ? steps.length : 2;
+  const envKeys = deployment.envKeys ?? [];
+
   return (
     <section className="page detail-page">
       <div className="breadcrumb"><Link to="/">Deployments</Link><ChevronRight size={14} /><span>{id}</span></div>
@@ -72,17 +74,26 @@ export default function Dashboard() {
       {deployment.status === "running" && deployment.url && <a className="live-url" href={deployment.url} target="_blank" rel="noreferrer">{deployment.url}<ArrowUpRight size={16} /></a>}
       {deployment.status === "failed" && <div className="notice notice-error" role="alert">{deployment.error || "The deployment failed."}</div>}
 
-      <div className="stage-track" aria-label={`Deployment status: ${deployment.status}`}>
+      <div className="stage-track" aria-label="Deployment status: ${deployment.status}">
         {steps.map((step, index) => <div className={`stage ${index < activeStage ? "stage-done" : ""} ${index === activeStage && deployment.status === "building" ? "stage-current" : ""}`} key={step}>
           <span className="stage-bar" /><strong>{step}</strong><small>{index < activeStage ? "complete" : index === activeStage && deployment.status === "building" ? "in progress" : "waiting"}</small>
         </div>)}
       </div>
 
       <div className="detail-grid">
-        <section className="build-log panel" aria-labelledby="build-log-heading">
-          <header className="panel-heading"><h2 id="build-log-heading">Build log</h2><span className="log-label">Local sample output</span></header>
-          <div className="log-lines" aria-live="polite">{exampleLog.map(([time, source, message]) => <div className="log-line" key={time}><time>{time}</time><span className={`log-source log-${source}`}>{source}</span><code>{message}</code></div>)}</div>
-          <footer className="log-footer"><span><i />Sample output</span><span>{exampleLog.length} lines</span></footer>
+        <section className="panel config-panel" aria-labelledby="deployment-config-heading">
+          <header className="config-panel-heading"><h2 id="deployment-config-heading">Deployment configuration</h2><span>{deployment.builder || "auto-detected"}</span></header>
+          <dl className="config-list">
+            <ConfigRow label="Builder" value={deployment.builder} />
+            <ConfigRow label="Port" value={deployment.port} />
+            <ConfigRow label="Health check path" value={deployment.healthPath} />
+            <ConfigRow label="Root directory" value={deployment.rootDir} />
+            <ConfigRow label="Install command" value={deployment.installCommand} />
+            <ConfigRow label="Build command" value={deployment.buildCommand} />
+            <ConfigRow label="Start command" value={deployment.startCommand} />
+            <ConfigRow label="Environment variables" value={envKeys.length ? envKeys.join(", ") : "None"} />
+          </dl>
+          <p className="config-note">Environment variable values are encrypted and never returned after upload. Build and runtime logs are not streamed yet; failed builds show the sanitized error above.</p>
         </section>
         <aside className="detail-sidebar">
           <section className="panel detail-card"><h2>Details</h2><dl>
@@ -91,7 +102,7 @@ export default function Dashboard() {
             <div><dt>Updated</dt><dd>{formatDate(deployment.updatedAt)}</dd></div>
             {deployment.status === "running" && deployment.url && <div><dt>URL</dt><dd><a href={deployment.url} target="_blank" rel="noreferrer">Open site</a></dd></div>}
           </dl></section>
-          <section className="panel detail-card next-card"><h2>Deployment</h2><p>{deployment.status === "running" ? "Your deployment is live." : deployment.status === "failed" ? "Review the error above and try another archive." : "This page refreshes status while the deployment is active."}</p><Link className="text-link" to="/">All deployments</Link></section>
+          <section className="panel detail-card next-card"><h2>Deployment</h2><p>{deployment.status === "running" ? "Your deployment is live." : deployment.status === "failed" ? "Review the error above and try another archive or adjust the advanced settings." : "This page refreshes status while the deployment is active."}</p><Link className="text-link" to="/">All deployments</Link></section>
         </aside>
       </div>
       {error && <p className="field-error" role="alert">{error}</p>}

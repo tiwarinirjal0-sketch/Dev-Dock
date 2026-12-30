@@ -1,12 +1,11 @@
+import 'dotenv/config';
 import express from 'express';
-import dotenv from 'dotenv';
 import cors from 'cors';
 import { connectDB } from './config/db.js';
 import authRoute from './routes/auth.route.js';
 import deploymentRoute from './routes/deployment.route.js'
 import { errorHandler, notFoundHandler } from './middleware/error.middleware.js';
 import { validateEnvironment } from './config/environment.js';
-dotenv.config();
 
 const app = express();
 const config = validateEnvironment();

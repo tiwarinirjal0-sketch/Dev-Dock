@@ -11,6 +11,8 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks: [devdock-net]
+    labels:
+      devdock.traefik: "true"
     restart: unless-stopped
 
   redis:

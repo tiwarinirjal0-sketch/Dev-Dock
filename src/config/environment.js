@@ -1,4 +1,5 @@
 import AppError from '../error/App.error.js';
+import { assertEncryptionKey } from '../utils/secrets.js';
 
 export function validateEnvironment() {
   const production = process.env.NODE_ENV === 'production';
@@ -6,6 +7,8 @@ export function validateEnvironment() {
   const jwtSecret = process.env.JWT_SECRET_KEY;
   const corsOrigins = (process.env.CORS_ORIGINS || '').split(',').map((origin) => origin.trim()).filter(Boolean);
   const required = [];
+
+  assertEncryptionKey();
 
   if (!mongoUri) required.push('MONGO_URI');
   if (!jwtSecret) required.push('JWT_SECRET_KEY');
